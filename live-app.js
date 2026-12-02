@@ -13,7 +13,7 @@ const NETWORKS = {
     badge: 'BSC MAINNET',
     rpcUrl: 'https://bsc-dataseed.binance.org',
     explorerUrl: 'https://bscscan.com',
-    saleAddress: '0xc5A499EC1Ff2382B9E6bF1A9fE68474Ff9BbbC2F'
+    saleAddress: '0xf2757e24F60CFE8EcD80afC9a95D96E56C18e783'
   }
 };
 const ACTIVE_NETWORK = 'mainnet';
@@ -27,6 +27,10 @@ const SALE_ABI = [
   'function isPaused() view returns (bool)',
   'function referrer(address) view returns (address)',
   'function directReferralCount(address) view returns (uint256)',
+  'function secondLevelReferralCount(address) view returns (uint256)',
+  'function directReferralVolume(address) view returns (uint256)',
+  'function secondLevelReferralVolume(address) view returns (uint256)',
+  'function totalReferralVolume(address) view returns (uint256)',
   'function userInviteCode(address) view returns (uint32)',
   'function hasInviteCode(address) view returns (bool)',
   'function inviteCodeOwner(uint32) view returns (address)',
@@ -141,6 +145,11 @@ function toast(message) {
 
 function formatBnb(value) {
   return `${Number(ethers.formatEther(value)).toFixed(4)} BNB`;
+}
+
+function setBnbAmount(element, value) {
+  const amount = Number(ethers.formatEther(value)).toFixed(4);
+  element.innerHTML = `${amount} <small>BNB</small>`;
 }
 
 function transactionErrorMessage(error, label) {
@@ -300,10 +309,33 @@ async function ensureTargetNetwork() {
   }
 }
 
-function renderDirectInvitees() {
-  $('#direct-invitee-count').textContent = state.account
-    ? `${state.directInviteeCount.toString()} 人`
-    : '连接钱包后读取';
+function renderTeamStats(stats = null) {
+  const placeholder = !state.account
+    ? '连接钱包后读取'
+    : !state.onTargetChain ? '切换主网后读取' : '—';
+  const values = stats || {
+    directCount: placeholder,
+    secondCount: placeholder,
+    totalCount: placeholder,
+    directVolume: placeholder,
+    secondVolume: placeholder,
+    totalVolume: placeholder
+  };
+
+  $('#team-direct-count').textContent = typeof values.directCount === 'bigint'
+    ? `${values.directCount} 人` : values.directCount;
+  $('#team-second-count').textContent = typeof values.secondCount === 'bigint'
+    ? `${values.secondCount} 人` : values.secondCount;
+  $('#team-total-count').textContent = typeof values.totalCount === 'bigint'
+    ? `${values.totalCount} 人` : values.totalCount;
+  [
+    ['#team-direct-volume', values.directVolume],
+    ['#team-second-volume', values.secondVolume],
+    ['#team-total-volume', values.totalVolume]
+  ].forEach(([selector, value]) => {
+    if (typeof value === 'bigint') setBnbAmount($(selector), value);
+    else $(selector).textContent = value;
+  });
 }
 
 async function performChainRefresh() {
@@ -336,12 +368,26 @@ async function performChainRefresh() {
       return { totalShares, paused, owner, userData: null };
     }
 
-    const [userShares, referrer, hasCode, pendingRewards, directInviteeCount] = await Promise.all([
+    const [
+      userShares,
+      referrer,
+      hasCode,
+      pendingRewards,
+      directInviteeCount,
+      secondLevelReferralCount,
+      directReferralVolume,
+      secondLevelReferralVolume,
+      totalReferralVolume
+    ] = await Promise.all([
       sale.userShares(state.account, { blockTag }),
       sale.referrer(state.account, { blockTag }),
       sale.hasInviteCode(state.account, { blockTag }),
       sale.pendingRewards(state.account, { blockTag }),
-      sale.directReferralCount(state.account, { blockTag })
+      sale.directReferralCount(state.account, { blockTag }),
+      sale.secondLevelReferralCount(state.account, { blockTag }),
+      sale.directReferralVolume(state.account, { blockTag }),
+      sale.secondLevelReferralVolume(state.account, { blockTag }),
+      sale.totalReferralVolume(state.account, { blockTag })
     ]);
     const inviteCode = hasCode
       ? (await sale.userInviteCode(state.account, { blockTag })).toString().padStart(6, '0')
@@ -350,7 +396,18 @@ async function performChainRefresh() {
       totalShares,
       paused,
       owner,
-      userData: { userShares, referrer, hasCode, pendingRewards, directInviteeCount, inviteCode }
+      userData: {
+        userShares,
+        referrer,
+        hasCode,
+        pendingRewards,
+        directInviteeCount,
+        secondLevelReferralCount,
+        directReferralVolume,
+        secondLevelReferralVolume,
+        totalReferralVolume,
+        inviteCode
+      }
     };
   });
 
@@ -371,11 +428,23 @@ async function performChainRefresh() {
       : `${NETWORK.name} · ${shortAddress(SALE_ADDRESS)}`;
 
   if (!data.userData) {
+    renderTeamStats();
     renderWallet();
     return;
   }
 
-  const { userShares, referrer, hasCode, pendingRewards, directInviteeCount, inviteCode } = data.userData;
+  const {
+    userShares,
+    referrer,
+    hasCode,
+    pendingRewards,
+    directInviteeCount,
+    secondLevelReferralCount,
+    directReferralVolume,
+    secondLevelReferralVolume,
+    totalReferralVolume,
+    inviteCode
+  } = data.userData;
   state.inviteCode = inviteCode;
   state.referrerBound = referrer !== ethers.ZeroAddress;
   state.referrerAddress = referrer;
@@ -383,11 +452,18 @@ async function performChainRefresh() {
   $('#user-shares').textContent = userShares.toString();
   $('#user-referrer').textContent = state.referrerBound ? shortAddress(referrer) : '未绑定';
   $('#my-invite-code').textContent = inviteCode || '未登记';
-  $('#my-pending-rewards').textContent = formatBnb(pendingRewards);
+  setBnbAmount($('#my-pending-rewards'), pendingRewards);
   $('#register-code').hidden = hasCode;
   $('#claim-rewards').disabled = pendingRewards === 0n || state.busy;
   $('#copy-referral').disabled = !inviteCode;
-  renderDirectInvitees();
+  renderTeamStats({
+    directCount: directInviteeCount,
+    secondCount: secondLevelReferralCount,
+    totalCount: directInviteeCount + secondLevelReferralCount,
+    directVolume: directReferralVolume,
+    secondVolume: secondLevelReferralVolume,
+    totalVolume: totalReferralVolume
+  });
   renderWallet();
 }
 
@@ -430,8 +506,8 @@ async function syncAccounts(accounts) {
     $('#user-shares').textContent = '—';
     $('#user-referrer').textContent = '未绑定';
     $('#my-invite-code').textContent = '—';
-    $('#my-pending-rewards').textContent = '0.0000 BNB';
-    renderDirectInvitees();
+    setBnbAmount($('#my-pending-rewards'), 0n);
+    renderTeamStats();
     $('#register-code').hidden = false;
 
     renderWallet();
@@ -858,7 +934,7 @@ const modalContent = {
   preview: [NETWORK.badge, '网络与合约配置', `<p>当前环境：${NETWORK.name}，Chain ID ${NETWORK.chainId}。</p><p>${SALE_ADDRESS ? `当前合约：${SALE_ADDRESS}` : '主网合约尚未部署或配置，主网连接与交易保持锁定。'}</p><p>切换主网前请核对新合约地址、收款地址和已验证源码。</p>`],
   overview: ['GOAT FORTUNES', '羊礼 · 项目机制一图看懂', '<div class="overview-toolbar"><button class="overview-zoom" id="overview-zoom" type="button">⛶ 放大查看</button><a class="overview-download" href="羊礼_GOAT_FORTUNES_一图看懂项目机制_16x9-转换自-png.webp" download="羊礼_GOAT_FORTUNES_项目机制.webp">下载原图</a></div><div class="overview-image-stage"><img class="overview-image" src="羊礼_GOAT_FORTUNES_一图看懂项目机制_16x9-转换自-png.webp" alt="羊礼 GOAT FORTUNES 项目机制说明图" loading="eager"></div>'],
   mint: ['SALE PARAMETERS', '私募认购参数', '<p>每份 0.05 BNB，单地址最多 10 份，软顶 2,000 份，硬顶 3,000 份。</p>'],
-  mechanism: ['REFERRAL RULES', '邀请分佣规则', '<p>一级邀请佣金 5%，二级邀请佣金 3%；没有对应邀请人时，该部分归项目方。</p>'],
+  mechanism: ['MINT REFERRAL', '两代 Mint 推荐返佣', '<p>第一代为直接邀请，第二代为间接邀请。本页 Mint 返佣与生态等级订单的邀请奖励分开计算。</p><dl class="dialog-rows"><div><dt>第一代（直推）</dt><dd>5%</dd></div><div><dt>第二代（间推）</dt><dd>3%</dd></div><div><dt>单份 Mint 示例</dt><dd>0.05 BNB</dd></div><div><dt>直推返佣示例</dt><dd>0.05 × 5% = 0.0025 BNB</dd></div><div><dt>间推返佣示例</dt><dd>0.05 × 3% = 0.0015 BNB</dd></div><div><dt>未绑定邀请关系</dt><dd>对应佣金份额归项目方</dd></div><div><dt>佣金领取</dt><dd>记入待领取佣金，由用户领取至本人钱包</dd></div></dl><p class="dialog-disclaimer">邀请关系绑定后不可更改；绑定前的认购不追溯计算。页面显示待领取佣金合计，不按层级拆分。示例仅说明单份金额计算，不代表额外收益。</p>'],
   official: ['OFFICIAL DOCUMENTS', '正式白皮书待配置', '<p>请以项目方正式公布的资料和公告为准。</p>']
 };
 
@@ -913,10 +989,44 @@ $('.menu-button').addEventListener('click', () => {
   $('.menu-button').setAttribute('aria-expanded', String(!open));
   $('.mobile-nav').hidden = open;
 });
-$$('.mobile-nav a').forEach(link => link.addEventListener('click', () => {
-  $('.mobile-nav').hidden = true;
-  $('.menu-button').setAttribute('aria-expanded', 'false');
-}));
+function setActiveNavigation(hash) {
+  $('.desktop-nav a, .mobile-nav a').forEach(link => {
+    const active = link.getAttribute('href') === hash;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+
+$('.desktop-nav a, .mobile-nav a').forEach(link => {
+  link.addEventListener('click', () => {
+    setActiveNavigation(link.getAttribute('href'));
+    if (link.closest('.mobile-nav')) {
+      $('.mobile-nav').hidden = true;
+      $('.menu-button').setAttribute('aria-expanded', 'false');
+    }
+  });
+});
+
+const navigationSections = [
+  ['#mint', $('#mint')],
+  ['#ecosystem', $('#ecosystem')],
+  ['#resources', $('#resources')],
+  ['#community', $('#community')]
+];
+const navigationObserver = new IntersectionObserver(entries => {
+  const visible = entries
+    .filter(entry => entry.isIntersecting)
+    .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+  if (visible) {
+    const section = navigationSections.find(([, element]) => element === visible.target);
+    if (section) setActiveNavigation(section[0]);
+  }
+}, { rootMargin: '-22% 0px -62% 0px', threshold: [0, 0.15, 0.4, 0.7] });
+navigationSections.forEach(([, section]) => {
+  if (section) navigationObserver.observe(section);
+});
+setActiveNavigation(location.hash || '#mint');
 
 const referralCode = new URLSearchParams(location.search).get('ref');
 if (isSixDigitCode(referralCode || '')) $('#referrer-code').value = referralCode;
