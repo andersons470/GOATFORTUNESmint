@@ -128,6 +128,10 @@ async function withReadRpcFallback(operation) {
   throw lastError || new Error('所有只读 RPC 节点暂时不可用');
 }
 
+function networkUnavailableMessage() {
+  return `钱包${state.account ? '已连接' : '未连接'}，但暂时无法读取${NETWORK.name}节点；请检查网络或 VPN（如所在网络需要），然后点击“刷新数据”重试。`;
+}
+
 function toast(message) {
   $('#toast').textContent = message;
   $('#toast').classList.add('toast-visible');
@@ -361,8 +365,10 @@ async function performChainRefresh() {
     : data.totalShares >= 3000n ? '已售罄' : '认购开放';
   $('#network-badge').textContent = NETWORK.badge;
   $('#chain-status').textContent = state.account && !walletOnTargetChain
-    ? `请切换到${NETWORK.name}`
-    : `${NETWORK.name} · ${shortAddress(SALE_ADDRESS)}`;
+    ? `钱包已连接，请在钱包中切换到${NETWORK.name}`
+    : state.account
+      ? `✓ 钱包已连接 · ${NETWORK.name} · ${shortAddress(SALE_ADDRESS)}`
+      : `${NETWORK.name} · ${shortAddress(SALE_ADDRESS)}`;
 
   if (!data.userData) {
     renderWallet();
@@ -398,7 +404,7 @@ function updateRefreshButton() {
 function refreshChainData() {
   if (state.refreshPromise) return state.refreshPromise;
   state.refreshPromise = performChainRefresh().catch(error => {
-    $('#chain-status').textContent = `${NETWORK.name}读取暂不可用，已尝试备用 RPC`;
+    $('#chain-status').textContent = networkUnavailableMessage();
     throw error;
   });
   updateRefreshButton();
@@ -445,7 +451,15 @@ async function syncAccounts(accounts) {
   }
   renderWallet();
   state.contract = new ethers.Contract(SALE_ADDRESS, SALE_ABI, state.signer);
-  await refreshChainData();
+  try {
+    await refreshChainData();
+    return true;
+  } catch {
+    $('#chain-status').textContent = state.onTargetChain
+      ? networkUnavailableMessage()
+      : `钱包已连接，请在钱包中切换到${NETWORK.name}`;
+    return false;
+  }
 }
 
 async function connectWallet() {
@@ -458,12 +472,18 @@ async function connectWallet() {
     if (!SALE_ADDRESS) throw new Error(`${NETWORK.name}合约地址尚未配置，主网功能已锁定`);
     const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
     await ensureTargetNetwork();
-    await syncAccounts(accounts);
-    toast(`钱包已连接到${NETWORK.name}`);
+    const dataLoaded = await syncAccounts(accounts);
+    if (dataLoaded) {
+      toast(`钱包已连接到${NETWORK.name}`);
+    } else if (state.onTargetChain) {
+      toast(networkUnavailableMessage());
+    } else {
+      toast(`钱包已连接，请在钱包中切换到${NETWORK.name}`);
+    }
   } catch (error) {
     toast(error.code === 4001
       ? '你取消了钱包连接或切链'
-      : `连接失败：${error.shortMessage || error.message}`);
+      : `连接钱包失败：${error.shortMessage || error.message}`);
   }
 }
 
@@ -687,9 +707,9 @@ $('#refresh-data').addEventListener('click', async () => {
   try {
     await refreshChainData();
     toast('链上数据已刷新');
-  } catch (error) {
-    $('#chain-status').textContent = '主备RPC暂不可用，链上数据未更新';
-    toast('主备RPC暂不可用，请稍后重试；不会自动提交或切换交易');
+  } catch {
+    $('#chain-status').textContent = networkUnavailableMessage();
+    toast(networkUnavailableMessage());
   }
 });
 
@@ -904,7 +924,7 @@ if (isSixDigitCode(referralCode || '')) $('#referrer-code').value = referralCode
 setQuantity(1);
 renderWallet();
 refreshChainData().catch(() => {
-  $('#chain-status').textContent = `暂时无法读取${NETWORK.name}数据`;
+  $('#chain-status').textContent = networkUnavailableMessage();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshChainData().catch(() => {});
