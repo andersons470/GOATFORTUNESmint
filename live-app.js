@@ -13,13 +13,14 @@ const NETWORKS = {
     badge: 'BSC MAINNET',
     rpcUrl: 'https://bsc-dataseed.binance.org',
     explorerUrl: 'https://bscscan.com',
-    saleAddress: '0xf2757e24F60CFE8EcD80afC9a95D96E56C18e783'
+    saleAddress: '0xAB6b256557750FD3236E098889395a42935Ca517'
   }
 };
 const ACTIVE_NETWORK = 'mainnet';
 const NETWORK = NETWORKS[ACTIVE_NETWORK];
 const SALE_ADDRESS = NETWORK.saleAddress;
 const PRICE_PER_SHARE = ethers.parseEther('0.05');
+const MAX_SHARES_PER_USER = 2;
 const SALE_ABI = [
   'function totalShares() view returns (uint256)',
   'function owner() view returns (address)',
@@ -220,16 +221,16 @@ function isSixDigitCode(value) {
 
 function setQuantity(value, report = false) {
   const number = Number(value);
-  const invalid = !Number.isInteger(number) || number < 1 || number > 10;
-  state.quantity = Math.min(10, Math.max(1, Math.round(number || 1)));
+  const invalid = !Number.isInteger(number) || number < 1 || number > MAX_SHARES_PER_USER;
+  state.quantity = Math.min(MAX_SHARES_PER_USER, Math.max(1, Math.round(number || 1)));
 
   $('#quantity').value = String(state.quantity);
   $('#total').innerHTML = `${(state.quantity * 0.05).toFixed(2)} <small>BNB</small>`;
   $('#decrease').disabled = state.quantity <= 1;
-  $('#increase').disabled = state.quantity >= 10;
+  $('#increase').disabled = state.quantity >= MAX_SHARES_PER_USER;
   $('#quantity-error').hidden = !(invalid && report);
   $('#quantity-error').textContent = invalid && report
-    ? '请选择 1 至 10 之间的整数份额，已为你调整。'
+    ? '请选择 1 至 2 之间的整数份额，已为你调整。'
     : '';
 
   $$('.presets button').forEach(button => {
@@ -746,11 +747,11 @@ $('#quantity').addEventListener('change', event => setQuantity(event.target.valu
 $('#quantity').addEventListener('blur', event => setQuantity(event.target.value, true));
 $('#quantity').addEventListener('input', event => {
   const value = Number(event.target.value);
-  if (Number.isInteger(value) && value >= 1 && value <= 10) {
+  if (Number.isInteger(value) && value >= 1 && value <= MAX_SHARES_PER_USER) {
     setQuantity(value);
   } else {
     $('#quantity-error').hidden = false;
-    $('#quantity-error').textContent = '请输入 1 至 10 之间的整数份额。';
+    $('#quantity-error').textContent = '请输入 1 至 2 之间的整数份额。';
   }
 });
 $('#quantity').addEventListener('keydown', event => {
@@ -824,7 +825,7 @@ $('#mint-action').addEventListener('click', async () => {
     });
     const { owned, paused, total, currentReferrer, inviter } = preflight;
 
-    if (owned + shares > 10n) return toast('超过此钱包的10份累计上限');
+    if (owned + shares > BigInt(MAX_SHARES_PER_USER)) return toast('超过此钱包的2份累计上限');
     if (paused) return toast('当前认购已暂停');
     if (total + shares > 3000n) return toast('认购份数超过剩余募集份额');
 
@@ -933,7 +934,7 @@ dialog.addEventListener('click', event => {
 const modalContent = {
   preview: [NETWORK.badge, '网络与合约配置', `<p>当前环境：${NETWORK.name}，Chain ID ${NETWORK.chainId}。</p><p>${SALE_ADDRESS ? `当前合约：${SALE_ADDRESS}` : '主网合约尚未部署或配置，主网连接与交易保持锁定。'}</p><p>切换主网前请核对新合约地址、收款地址和已验证源码。</p>`],
   overview: ['GOAT FORTUNES', '羊礼 · 项目机制一图看懂', '<div class="overview-toolbar"><button class="overview-zoom" id="overview-zoom" type="button">⛶ 放大查看</button><a class="overview-download" href="羊礼_GOAT_FORTUNES_一图看懂项目机制_16x9-转换自-png.webp" download="羊礼_GOAT_FORTUNES_项目机制.webp">下载原图</a></div><div class="overview-image-stage"><img class="overview-image" src="羊礼_GOAT_FORTUNES_一图看懂项目机制_16x9-转换自-png.webp" alt="羊礼 GOAT FORTUNES 项目机制说明图" loading="eager"></div>'],
-  mint: ['SALE PARAMETERS', '私募认购参数', '<p>每份 0.05 BNB，单地址最多 10 份，软顶 2,000 份，硬顶 3,000 份。</p>'],
+  mint: ['SALE PARAMETERS', '私募认购参数', '<p>每份 0.05 BNB，单地址最多 2 份，软顶 2,000 份，硬顶 3,000 份。</p>'],
   mechanism: ['IDO REFERRAL', '两代 IDO 推荐返佣', '<p>第一代为直接邀请，第二代为间接邀请。本页 IDO 返佣与生态等级订单的邀请奖励分开计算。</p><dl class="dialog-rows"><div><dt>第一代（直推）</dt><dd>5%</dd></div><div><dt>第二代（间推）</dt><dd>3%</dd></div><div><dt>单份 IDO 示例</dt><dd>0.05 BNB</dd></div><div><dt>直推返佣示例</dt><dd>0.05 × 5% = 0.0025 BNB</dd></div><div><dt>间推返佣示例</dt><dd>0.05 × 3% = 0.0015 BNB</dd></div><div><dt>未绑定邀请关系</dt><dd>对应佣金份额归项目方</dd></div><div><dt>佣金领取</dt><dd>记入待领取佣金，由用户领取至本人钱包</dd></div></dl><p class="dialog-disclaimer">邀请关系绑定后不可更改；绑定前的认购不追溯计算。页面显示待领取佣金合计，不按层级拆分。示例仅说明单份金额计算，不代表额外收益。</p>'],
   official: ['OFFICIAL DOCUMENTS', '正式白皮书待配置', '<p>请以项目方正式公布的资料和公告为准。</p>']
 };
