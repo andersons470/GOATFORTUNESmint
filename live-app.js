@@ -71,6 +71,7 @@ const state = {
 const PURCHASE_RECORDS_PAGE_SIZE = 10;
 const READ_RPC_COOLDOWN_MS = 15_000;
 const READ_RPC_NODES = [...new Set([
+  'https://rpc.ankr.com/bsc/79933c434b129746bce3bab41e14839cdf840acbf4c1db40b2a3db882cc243c7',
   NETWORK.rpcUrl,
   'https://bsc-dataseed-public.bnbchain.org',
   'https://bsc-rpc.publicnode.com'
