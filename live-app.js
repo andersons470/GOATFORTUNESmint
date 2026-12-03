@@ -991,7 +991,7 @@ $('.menu-button').addEventListener('click', () => {
   $('.mobile-nav').hidden = open;
 });
 function setActiveNavigation(hash) {
-  $('.desktop-nav a, .mobile-nav a').forEach(link => {
+  $$('.desktop-nav a, .mobile-nav a').forEach(link => {
     const active = link.getAttribute('href') === hash;
     link.classList.toggle('active', active);
     if (active) link.setAttribute('aria-current', 'location');
@@ -999,7 +999,7 @@ function setActiveNavigation(hash) {
   });
 }
 
-$('.desktop-nav a, .mobile-nav a').forEach(link => {
+$$('.desktop-nav a, .mobile-nav a').forEach(link => {
   link.addEventListener('click', () => {
     setActiveNavigation(link.getAttribute('href'));
     if (link.closest('.mobile-nav')) {
