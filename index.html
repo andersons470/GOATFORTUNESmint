@@ -48,16 +48,16 @@
         <div class="stage-footer"><span>羊礼 <em>GOAT FORTUNES</em></span><span>社区连接 · 生态共建</span></div>
       </div>
       <aside class="mint-card" id="mint" aria-labelledby="mint-title">
-        <div class="card-topline"><span class="section-kicker">BNB PRIVATE SALE</span><span class="status" id="sale-status">读取状态中</span></div>
+        <div class="card-topline"><span class="section-kicker">BNB PRIVATE SALE</span><span class="status" id="sale-status">IDO已结束</span></div>
         <div class="mint-heading"><div><h2 id="mint-title">羊礼私募认购</h2><p>连接 BNB Chain 主网参与认购</p></div><img src="logo.webp" alt="" width="56" height="56"></div>
         <div class="price-row"><div><span class="field-label">每份认购</span><p class="mint-price">0.05 <span>BNB</span></p></div><span class="price-badge">基础份额</span></div>
         <div class="quantity-label"><label for="quantity">认购份数</label><span>每地址最多 2 份</span></div>
-        <div class="quantity-control"><button id="decrease" aria-label="减少一份" disabled>−</button><input id="quantity" type="number" min="1" max="2" step="1" inputmode="numeric" value="1" aria-describedby="quantity-error"><span>份</span><button id="increase" aria-label="增加一份">+</button></div>
+        <div class="quantity-control"><button id="decrease" aria-label="减少一份" disabled>−</button><input id="quantity" type="number" min="1" max="2" step="1" inputmode="numeric" value="1" aria-describedby="quantity-error" disabled><span>份</span><button id="increase" aria-label="增加一份" disabled>+</button></div>
         <p id="quantity-error" class="input-error" role="alert" hidden></p>
-        <div class="presets" role="group" aria-label="快捷选择份数"><button class="selected" data-quantity="1" aria-pressed="true">1 份</button><button data-quantity="2" aria-pressed="false">2 份</button></div>
+        <div class="presets" role="group" aria-label="快捷选择份数"><button class="selected" data-quantity="1" aria-pressed="true" disabled>1 份</button><button data-quantity="2" aria-pressed="false" disabled>2 份</button></div>
         <div class="total-row"><span>合计金额</span><b id="total" aria-live="polite">0.05 <small>BNB</small></b></div>
-        <button class="button button-gold mint-action" id="mint-action"><svg><use href="#i-wallet"/></svg><span>连接钱包 · 认购</span></button>
-        <p class="preview-helper" id="tx-helper">交易网络由页面当前配置决定，提交前请在钱包核对</p>
+        <button class="button button-gold mint-action" id="mint-action" disabled><svg><use href="#i-wallet"/></svg><span>连接钱包 · 认购</span></button>
+        <p class="preview-helper" id="tx-helper">敬请期待上线通知。</p>
         <div class="sale-info"><div><span>软顶</span><b>2,000 <small>份</small></b></div><div><span>硬顶</span><b>3,000 <small>份</small></b></div></div>
         <div class="sale-user-info"><span>我的认购：<b id="user-shares">—</b> / 2 份</span><span>直接邀请人：<b id="user-referrer">未绑定</b></span></div>
         <div class="mint-note"><svg><use href="#i-gift"/></svg><p>本合约负责 BNB 认购与邀请佣金记账<br><span>代币发放安排以项目正式公告为准</span></p></div>
