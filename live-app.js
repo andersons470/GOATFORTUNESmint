@@ -21,6 +21,7 @@ const NETWORK = NETWORKS[ACTIVE_NETWORK];
 const SALE_ADDRESS = NETWORK.saleAddress;
 const PRICE_PER_SHARE = ethers.parseEther('0.05');
 const MAX_SHARES_PER_USER = 2;
+const SALE_CLOSED = true;
 const SALE_ABI = [
   'function totalShares() view returns (uint256)',
   'function owner() view returns (address)',
@@ -227,8 +228,10 @@ function setQuantity(value, report = false) {
 
   $('#quantity').value = String(state.quantity);
   $('#total').innerHTML = `${(state.quantity * 0.05).toFixed(2)} <small>BNB</small>`;
-  $('#decrease').disabled = state.quantity <= 1;
-  $('#increase').disabled = state.quantity >= MAX_SHARES_PER_USER;
+  $('#quantity').disabled = SALE_CLOSED;
+  $('#decrease').disabled = SALE_CLOSED || state.quantity <= 1;
+  $('#increase').disabled = SALE_CLOSED || state.quantity >= MAX_SHARES_PER_USER;
+  $('.presets button').forEach(button => { button.disabled = SALE_CLOSED; });
   $('#quantity-error').hidden = !(invalid && report);
   $('#quantity-error').textContent = invalid && report
     ? '请选择 1 至 2 之间的整数份额，已为你调整。'
@@ -264,10 +267,10 @@ function renderWallet() {
     element.textContent = connected ? shortAddress(state.account) : '连接钱包';
   });
 
-  $('#mint-action span').textContent = connected
-    ? '确认 BNB 私募认购'
-    : '连接钱包 · 认购';
-  $('#mint-action').disabled = state.busy;
+  $('#mint-action span').textContent = SALE_CLOSED
+    ? 'IDO已结束'
+    : connected ? '确认 BNB 私募认购' : '连接钱包 · 认购';
+  $('#mint-action').disabled = SALE_CLOSED || state.busy;
   $('#wallet-short').textContent = connected ? shortAddress(state.account) : '未连接';
   $('#referral-label').textContent = connected
     ? state.inviteCode
@@ -419,9 +422,9 @@ async function performChainRefresh() {
   );
   state.totalShares = data.totalShares;
   state.paused = data.paused;
-  $('#sale-status').textContent = data.paused
-    ? '已暂停'
-    : data.totalShares >= 3000n ? '已售罄' : '认购开放';
+  $('#sale-status').textContent = SALE_CLOSED
+    ? 'IDO已结束'
+    : data.paused ? '已暂停' : data.totalShares >= 3000n ? '已售罄' : '认购开放';
   $('#network-badge').textContent = NETWORK.badge;
   $('#chain-status').textContent = state.account && !walletOnTargetChain
     ? `钱包已连接，请在钱包中切换到${NETWORK.name}`
@@ -792,6 +795,7 @@ $('#refresh-data').addEventListener('click', async () => {
 });
 
 $('#mint-action').addEventListener('click', async () => {
+  if (SALE_CLOSED) return toast('IDO已结束，敬请期待上线通知。');
   if (!state.account) {
     await connectWallet();
     return;
