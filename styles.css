@@ -3340,10 +3340,11 @@ dialog.dialog-wide.image-zoomed {
 .mint-card .mint-note span {
   color:#737079
 }
-.button-gold:disabled {
+.button-gold:disabled,.presets button:disabled {
   opacity:.45;
   transform:none;
-  box-shadow:none
+  box-shadow:none;
+  cursor:not-allowed
 }
 @media(prefers-reduced-motion:reduce) {
   * {
